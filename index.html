@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Mapa Moto</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#f97316">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<style>
+.leaflet-pane,.leaflet-tile,.leaflet-marker-icon,.leaflet-tile-container,.leaflet-pane>svg,.leaflet-pane>canvas,.leaflet-zoom-box,.leaflet-layer{position:absolute;left:0;top:0}
+.leaflet-container{overflow:hidden;background:#e8e4da;touch-action:none}
+.leaflet-tile{user-select:none;visibility:hidden}.leaflet-tile-loaded{visibility:inherit}
+.leaflet-pane{z-index:400}.leaflet-tile-pane{z-index:200}.leaflet-overlay-pane{z-index:400}
+.leaflet-map-pane svg{max-width:none!important}.leaflet-zoom-animated{transform-origin:0 0}
+.leaflet-zoom-anim .leaflet-zoom-animated{transition:transform .25s cubic-bezier(0,0,.25,1)}
+.leaflet-interactive{cursor:pointer}
+#goal{margin-bottom:10px}#goal .row{gap:8px}#gin{padding:10px;border:1px solid #d1d5db;border-radius:10px;font-size:15px;width:100%}
+#bar{height:8px;background:#e5e7eb;border-radius:99px;overflow:hidden;margin-top:8px}#bar div{height:100%;width:0;background:#f97316;transition:width .4s}
+#hit{display:none;position:absolute;z-index:2000;left:12px;right:12px;top:calc(76px + env(safe-area-inset-top,0px));background:#16a34a;color:#fff;padding:14px 16px;border-radius:14px;font-weight:700;box-shadow:0 4px 14px rgba(0,0,0,.35)}
+#attr{position:absolute;z-index:900;left:6px;bottom:235px;font-size:10px;color:#333;background:rgba(255,255,255,.75);padding:1px 5px;border-radius:4px}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:#14161a}
+#map{position:absolute;inset:0}
+#top{position:absolute;z-index:1000;top:calc(10px + env(safe-area-inset-top,0px));left:10px;right:10px}
+#q{width:100%;padding:14px 16px;border:0;border-radius:14px;font-size:16px;box-shadow:0 2px 10px rgba(0,0,0,.3)}
+#res{background:#fff;border-radius:14px;margin-top:6px;box-shadow:0 2px 10px rgba(0,0,0,.3);overflow:hidden}
+#res div{padding:12px 16px;border-bottom:1px solid #eee;font-size:14px}
+#sheet{position:absolute;z-index:1000;left:0;right:0;bottom:0;background:#fff;border-radius:20px 20px 0 0;padding:14px 16px calc(14px + env(safe-area-inset-bottom,0px));box-shadow:0 -2px 14px rgba(0,0,0,.25)}
+.row{display:flex;gap:10px;align-items:center}.row>*{flex:1}
+.big{font-size:34px;font-weight:800;color:#f97316}.big small{font-size:14px;color:#6b7280}
+.mu{font-size:12px;color:#6b7280}
+.badge{display:inline-block;padding:4px 12px;border-radius:99px;font-weight:700;font-size:13px;background:#e5e7eb}
+.badge.moto{background:#f97316;color:#fff}.badge.pe{background:#3b82f6;color:#fff}
+button{border:0;border-radius:12px;padding:13px;font-size:15px;font-weight:700;background:#f97316;color:#fff;width:100%}
+button.stop{background:#dc2626}button.sec{background:#e5e7eb;color:#14161a;font-size:13px;padding:10px}button.sec.on{background:#14161a;color:#fff}
+#loc{position:absolute;z-index:1000;right:10px;bottom:230px;width:48px;height:48px;border-radius:50%;padding:0;background:#fff;color:#14161a;font-size:22px;box-shadow:0 2px 10px rgba(0,0,0,.3)}
+#info{display:none;margin-bottom:10px;padding:10px;background:#f3f4f6;border-radius:12px;font-size:14px}
+</style>
+</head>
+<body>
+<div id="map"></div>
+<div id="top"><input id="q" placeholder="Pesquisar lugar em Morada Nova…" enterkeyhint="search"><div id="res"></div></div>
+<div id="hit"></div>
+<div id="attr">© OpenStreetMap</div>
+<button id="loc">📍</button>
+<div id="sheet">
+  <div id="info"><b id="iname"></b><div id="idet" class="mu"></div><button id="goBtn" style="margin-top:8px">Traçar rota</button></div>
+  <div class="row">
+    <div><div class="mu">Moto (24h)</div><div class="big"><span id="kmMoto">0,00</span> <small>km</small></div></div>
+    <div style="text-align:right"><span id="badge" class="badge">Desligado</span><div class="mu" style="margin-top:6px"><b id="vel">0</b> km/h · a pé <b id="kmPe">0,00</b> km</div></div>
+  </div>
+  <div id="goal"><div class="row"><input id="gin" type="number" min="0" step="0.1" inputmode="decimal" placeholder="Meta de km (moto)"><button id="gbtn" class="sec">Definir meta</button></div><div id="bar"><div></div></div><div class="mu" id="gtxt" style="margin-top:4px">Sem meta definida</div></div>
+  <div class="row" style="margin:10px 0">
+    <button class="sec on" data-m="auto">Auto</button><button class="sec" data-m="moto">Moto</button><button class="sec" data-m="pe">A pé</button>
+  </div>
+  <button id="btn">▶ Iniciar monitoramento</button>
+</div>
+
+<script>
+const KEY='mapamoto_v1',DAY=864e5,MN=[-5.0997,-38.3719];
+let pts=[],run=false,wid=null,last=null,mode='pe',forced='auto',lowSince=null,highCount=0,wake=null,spd=0,hist=[],follow=true,me=null,dest=null,routeLine=null,destMk=null;
+try{pts=JSON.parse(localStorage.getItem(KEY)||'[]')}catch(e){}
+const $=id=>document.getElementById(id),f=n=>n.toFixed(2).replace('.',',');
+const map=L.map('map',{zoomControl:false,attributionControl:false}).setView(MN,14);
+L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'}).addTo(map);
+const trail=L.layerGroup().addTo(map);
+map.on('dragstart',()=>follow=false);
+
+function save(){try{pts=pts.filter(p=>p.t>Date.now()-2*DAY);localStorage.setItem(KEY,JSON.stringify(pts))}catch(e){}}
+function dist(a,b,c,d){const R=6371e3,r=Math.PI/180,x=(d-b)*r*Math.cos((a+c)/2*r),y=(c-a)*r;return R*Math.hypot(x,y)}
+function seg(a,b){L.polyline([[a.la,a.lo],[b.la,b.lo]],{color:b.m?'#f97316':'#3b82f6',weight:6,opacity:.9}).addTo(trail)}
+function redraw(){trail.clearLayers();const lim=Date.now()-DAY,a=pts.filter(p=>p.t>=lim);for(let i=1;i<a.length;i++)if(a[i].t-a[i-1].t<=60000)seg(a[i-1],a[i])}
+
+function detect(v){
+  if(forced!=='auto')return forced;
+  if(v>=15){highCount++;lowSince=null;if(highCount>=2)return'moto'}
+  else if(v<8){highCount=0;if(mode==='moto'){if(!lowSince)lowSince=Date.now();if(Date.now()-lowSince>25000&&v>=2)return'pe';return'moto'}return'pe'}
+  else highCount=0;
+  return mode;
+}
+function onPos(p){
+  const c=p.coords;
+  if(!me)me=L.circleMarker([c.latitude,c.longitude],{radius:9,color:'#fff',weight:3,fillColor:'#2563eb',fillOpacity:1}).addTo(map);
+  me.setLatLng([c.latitude,c.longitude]);
+  if(follow)map.setView([c.latitude,c.longitude],Math.max(map.getZoom(),16));
+  if(c.accuracy>40)return;
+  const t=Date.now();let d=0,v=c.speed!=null&&c.speed>=0?c.speed*3.6:null;
+  if(last){d=dist(last.la,last.lo,c.latitude,c.longitude);const dt=(t-last.t)/1000;if(v==null)v=dt>0?d/dt*3.6:0;if(v>200||dt<=0)return;if(d<3||d<c.accuracy*.3)d=0}
+  if(v==null)v=0;
+  hist.push(v);if(hist.length>3)hist.shift();
+  spd=hist.reduce((a,b)=>a+b,0)/hist.length;mode=detect(spd);
+  const np={t,la:c.latitude,lo:c.longitude,m:mode==='moto'?1:0,d:Math.round(d*10)/10};
+  if(last&&pts.length)seg(pts[pts.length-1],np);
+  pts.push(np);last={la:np.la,lo:np.lo,t};save();render();
+}
+function render(){
+  const lim=Date.now()-DAY;let m=0,w=0;
+  for(const p of pts){if(p.t<lim)continue;p.m?m+=p.d:w+=p.d}
+  $('kmMoto').textContent=f(m/1000);$('kmPe').textContent=f(w/1000);$('vel').textContent=Math.round(spd);lastKm=m/1000;checkGoal();
+  const b=$('badge');b.className='badge '+(run?(mode==='moto'?'moto':'pe'):'');
+  b.textContent=run?(mode==='moto'?'🏍️ De moto':(spd<2?'Parado':'🚶 A pé')):'Desligado';
+}
+async function start(){
+  if(!navigator.geolocation){alert('Sem GPS neste navegador');return}
+  wid=navigator.geolocation.watchPosition(onPos,e=>alert(e.code===1?'Permissão de localização negada':'Erro de GPS'),{enableHighAccuracy:true,maximumAge:0,timeout:20000});
+  run=true;last=null;hist=[];follow=true;try{wake=await navigator.wakeLock.request('screen')}catch(e){}
+  $('btn').textContent='■ Parar monitoramento';$('btn').className='stop';render();
+}
+function stop(){
+  if(wid!=null)navigator.geolocation.clearWatch(wid);wid=null;run=false;spd=0;try{wake&&wake.release()}catch(e){}
+  $('btn').textContent='▶ Iniciar monitoramento';$('btn').className='';render();
+}
+$('btn').onclick=()=>run?stop():start();
+$('loc').onclick=()=>{follow=true;if(me)map.setView(me.getLatLng(),16);else navigator.geolocation&&navigator.geolocation.getCurrentPosition(p=>{if(!me)me=L.circleMarker([p.coords.latitude,p.coords.longitude],{radius:9,color:'#fff',weight:3,fillColor:'#2563eb',fillOpacity:1}).addTo(map);map.setView([p.coords.latitude,p.coords.longitude],16)})};
+document.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{forced=b.dataset.m;document.querySelectorAll('[data-m]').forEach(x=>x.classList.toggle('on',x===b));if(forced!=='auto')mode=forced;render()});
+document.addEventListener('visibilitychange',async()=>{if(run&&document.visibilityState==='visible'){try{wake=await navigator.wakeLock.request('screen')}catch(e){}}});
+
+// Pesquisa (Nominatim) e rota (OSRM)
+let tm;$('q').oninput=()=>{clearTimeout(tm);tm=setTimeout(search,600)};
+async function search(){
+  const q=$('q').value.trim(),r=$('res');if(q.length<3){r.innerHTML='';return}
+  try{
+    const u='https://nominatim.openstreetmap.org/search?format=json&limit=5&countrycodes=br&viewbox=-38.55,-4.95,-38.2,-5.25&q='+encodeURIComponent(q);
+    const j=await(await fetch(u)).json();
+    r.innerHTML='';j.forEach(x=>{const d=document.createElement('div');d.textContent=x.display_name;d.onclick=()=>pick(x);r.appendChild(d)});
+    if(!j.length)r.innerHTML='<div>Nada encontrado</div>';
+  }catch(e){r.innerHTML='<div>Sem internet para pesquisar</div>'}
+}
+function pick(x){
+  $('res').innerHTML='';follow=false;dest=[+x.lat,+x.lon];
+  if(destMk)destMk.remove();destMk=L.circleMarker(dest,{radius:9,color:'#fff',weight:3,fillColor:'#dc2626',fillOpacity:1}).addTo(map);
+  map.setView(dest,16);$('info').style.display='block';$('iname').textContent=x.display_name.split(',').slice(0,2).join(',');$('idet').textContent='';
+}
+$('goBtn').onclick=async()=>{
+  if(!dest)return;const o=me?me.getLatLng():{lat:MN[0],lng:MN[1]};
+  $('idet').textContent='Calculando rota…';
+  try{
+    const u=`https://router.project-osrm.org/route/v1/driving/${o.lng},${o.lat};${dest[1]},${dest[0]}?overview=full&geometries=geojson`;
+    const j=await(await fetch(u)).json(),r=j.routes[0];
+    if(routeLine)routeLine.remove();
+    routeLine=L.geoJSON(r.geometry,{style:{color:'#7c3aed',weight:6,opacity:.8,dashArray:'1 10',lineCap:'round'}}).addTo(map);
+    map.fitBounds(routeLine.getBounds(),{padding:[60,60]});
+    $('idet').textContent=`${f(r.distance/1000)} km · ${Math.round(r.duration/60)} min`+(me?'':' (a partir do centro; ligue o GPS)');
+  }catch(e){$('idet').textContent='Não foi possível traçar a rota'}
+};
+// Meta de km
+let lastKm=0,goal=0,goalHit=false;
+try{goal=parseFloat(localStorage.getItem('mapamoto_goal'))||0;goalHit=localStorage.getItem('mapamoto_hit')==='1'}catch(e){}
+if(goal)$('gin').value=goal;
+function saveGoal(){try{localStorage.setItem('mapamoto_goal',goal);localStorage.setItem('mapamoto_hit',goalHit?'1':'0')}catch(e){}}
+function beep(){try{const a=new(window.AudioContext||window.webkitAudioContext)(),o=a.createOscillator(),g=a.createGain();o.connect(g);g.connect(a.destination);o.frequency.value=880;g.gain.value=.2;o.start();o.stop(a.currentTime+.5)}catch(e){}}
+function notifyGoal(){
+  const msg='🎯 Meta atingida! Você rodou '+f(lastKm)+' km de moto.';
+  const h=$('hit');h.textContent=msg+' (toque para fechar)';h.style.display='block';h.onclick=()=>h.style.display='none';
+  try{navigator.vibrate&&navigator.vibrate([300,150,300,150,600])}catch(e){}
+  beep();
+  try{if('Notification' in window&&Notification.permission==='granted')new Notification('Meta de km atingida',{body:msg})}catch(e){}
+}
+function checkGoal(){
+  if(!goal){$('bar').firstChild.style.width='0';$('gtxt').textContent='Sem meta definida';return}
+  $('bar').firstChild.style.width=Math.min(100,lastKm/goal*100)+'%';
+  $('gtxt').textContent=f(lastKm)+' de '+f(goal)+' km'+(lastKm>=goal?' ✅':'');
+  if(lastKm>=goal&&!goalHit){goalHit=true;saveGoal();notifyGoal()}
+  else if(lastKm<goal&&goalHit){goalHit=false;saveGoal()}
+}
+$('gbtn').onclick=()=>{
+  const v=parseFloat(String($('gin').value).replace(',','.'));
+  if(!(v>0)){goal=0;goalHit=false;saveGoal();checkGoal();return}
+  goal=v;goalHit=lastKm>=goal;saveGoal();
+  try{if('Notification' in window&&Notification.permission==='default')Notification.requestPermission()}catch(e){}
+  checkGoal();
+};
+if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
+redraw();render();
+</script>
+</body>
+</html>
